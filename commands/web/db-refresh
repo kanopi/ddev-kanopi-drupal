@@ -54,19 +54,19 @@ echo -e "\n${yellow}Refreshing database from ${HOSTING_PROVIDER} environment: ${
 if [[ "$HOSTING_PROVIDER" == "pantheon" ]]; then
   echo -e "${green}Using Pantheon refresh script...${NC}"
   # Call the Pantheon-specific refresh script
-  bash .ddev/scripts/refresh-pantheon.sh "$ENVIRONMENT" "$FORCE_BACKUP"
+  bash .ddev/scripts/refresh-pantheon.sh "$ENVIRONMENT" "$FORCE_BACKUP" || exit 1
 elif [[ "$HOSTING_PROVIDER" == "acquia" ]]; then
   echo -e "${green}Using Acquia refresh script...${NC}"
   # Call the Acquia-specific refresh script
-  bash .ddev/scripts/refresh-acquia.sh "$ENVIRONMENT" "$FORCE_BACKUP"
+  bash .ddev/scripts/refresh-acquia.sh "$ENVIRONMENT" "$FORCE_BACKUP" || exit 1
 elif [[ "$HOSTING_PROVIDER" == "upsun" ]]; then
   echo -e "${green}Using Upsun refresh script...${NC}"
   # Call the Upsun-specific refresh script
-  bash .ddev/scripts/refresh-upsun.sh "$ENVIRONMENT" "$FORCE_BACKUP"
+  bash .ddev/scripts/refresh-upsun.sh "$ENVIRONMENT" "$FORCE_BACKUP" || exit 1
 elif [[ "$HOSTING_PROVIDER" == "custom" ]]; then
   echo -e "${green}Using Custom refresh script...${NC}"
   # Call the Custom-specific refresh script
-  bash .ddev/scripts/refresh-custom.sh
+  bash .ddev/scripts/refresh-custom.sh || exit 1
 else
   echo -e "${red}Hosting platform '$HOSTING_PROVIDER' not supported${NC}"
   echo -e "${yellow}Supported platforms: pantheon, acquia, upsun, custom${NC}"
