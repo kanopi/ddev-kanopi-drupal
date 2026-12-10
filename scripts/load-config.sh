@@ -35,3 +35,45 @@ load_kanopi_config() {
         fi
     fi
 }
+
+# Echo the private key path for HOSTING_KEY if it exists in the container
+# (copied there by `ddev project-auth`); echoes nothing otherwise.
+# Never assumes a default key name.
+kanopi_ssh_key_file() {
+    local key="${HOSTING_KEY:-}"
+    [ -z "$key" ] && return 0
+    # Ignore public-key suffix so we point at the private key.
+    key="${key%.pub}"
+    local candidate
+    # Prefer an explicit existing path, then the key copied into ~/.ssh.
+    for candidate in "$key" "${HOME}/.ssh/$(basename "$key")"; do
+        if [ -f "$candidate" ]; then
+            printf '%s' "$candidate"
+            return 0
+        fi
+    done
+    return 0
+}
+
+# Echo ssh identity options when HOSTING_KEY is set; otherwise echo nothing so
+# ssh/rsync fall back to the forwarded SSH agent (ddev auth ssh).
+kanopi_ssh_identity_opts() {
+    local key_file
+    key_file="$(kanopi_ssh_key_file)"
+    if [ -n "$key_file" ]; then
+        printf -- '-i %s -o IdentitiesOnly=yes' "$key_file"
+        return 0
+    fi
+    # Key not in the container: pin to the agent key whose comment matches.
+    if [ -n "${HOSTING_KEY:-}" ]; then
+        local pub="/tmp/kanopi_ssh_${HOSTING_USER:-remote}.pub"
+        if ssh-add -L 2>/dev/null | grep -F "$(basename "${HOSTING_KEY%.pub}")" | head -n1 > "$pub" && [ -s "$pub" ]; then
+            chmod 600 "$pub"
+            printf -- '-i %s -o IdentitiesOnly=yes' "$pub"
+        else
+            rm -f "$pub"
+            echo "Warning: HOSTING_KEY='${HOSTING_KEY}' not found in container or SSH agent; using agent keys." >&2
+        fi
+    fi
+    return 0
+}

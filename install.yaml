@@ -182,6 +182,7 @@ removal_action:
   rm -f commands/host/drupal-uli 2>/dev/null || true
   rm -f commands/host/pantheon-terminus 2>/dev/null || true
   rm -f commands/host/pantheon-testenv 2>/dev/null || true
+  rm -f commands/host/project-auth 2>/dev/null || true
   rm -f commands/host/project-configure 2>/dev/null || true
   rm -f commands/host/project-init 2>/dev/null || true
   # Retained so uninstalling also clears the command from pre-removal installs.
