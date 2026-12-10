@@ -72,7 +72,7 @@ kanopi_ssh_identity_opts() {
             printf -- '-i %s -o IdentitiesOnly=yes' "$pub"
         else
             rm -f "$pub"
-            echo "Warning: HOSTING_KEY='${HOSTING_KEY}' not found in container or SSH agent; using agent keys." >&2
+            echo "Warning: HOSTING_KEY='${HOSTING_KEY}' not found in container or SSH agent; using agent keys. Run 'ddev project-auth' to load it." >&2
         fi
     fi
     return 0
