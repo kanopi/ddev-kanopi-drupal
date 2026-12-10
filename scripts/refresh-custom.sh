@@ -11,6 +11,9 @@ red='\033[0;31m'
 NC='\033[0m'
 divider='===================================================\n'
 
+# Parameters from the main refresh command (environment is unused here).
+FORCE_REFRESH="${2:-false}"
+
 # Shared helpers (SSH key selection)
 source "${DDEV_APPROOT:-/var/www/html}/.ddev/scripts/load-config.sh"
 
@@ -33,7 +36,10 @@ refresh_custom_database() {
     DOWNLOAD_NEW_BACKUP=false
 
     # Check if local dump file exists and its age
-    if [ -f "$DB_DUMP_GZ" ]; then
+    if [[ "$FORCE_REFRESH" == "true" ]]; then
+        echo -e "${yellow}Force flag detected. Downloading a fresh database regardless of age.${NC}"
+        DOWNLOAD_NEW_BACKUP=true
+    elif [ -f "$DB_DUMP_GZ" ]; then
         # Get file modification time using a more reliable method
         LOCAL_FILE_TIME=""
 
@@ -87,11 +93,11 @@ refresh_custom_database() {
             exit 1
         fi
 
-        # Use a specific SSH key only if HOSTING_KEY is configured; otherwise
+        # Use a specific SSH key only if REMOTE_SSH_KEY is configured; otherwise
         # rely on the forwarded SSH agent (ddev project-auth / ddev auth ssh).
         SSH_IDENTITY="$(kanopi_ssh_identity_opts)"
         if [ -n "$SSH_IDENTITY" ]; then
-            echo -e "${green}Using configured SSH key: ${HOSTING_KEY}${NC}"
+            echo -e "${green}Using configured SSH key: $(kanopi_ssh_key_name)${NC}"
         else
             echo -e "${yellow}No specific SSH key configured; using forwarded SSH agent keys.${NC}"
         fi
@@ -105,7 +111,7 @@ refresh_custom_database() {
             echo -e "${red}1. Your SSH key is properly configured on the remote server${NC}"
             echo -e "${red}2. SSH keys are loaded: ddev project-auth${NC}"
             echo -e "${red}3. Your key is added to the remote server's ~/.ssh/authorized_keys${NC}"
-            echo -e "${red}4. Optionally set a specific key in config.local.yaml: HOSTING_KEY=your_key_name${NC}"
+            echo -e "${red}4. Optionally set a specific key in config.local.yaml: REMOTE_SSH_KEY=your_key_name${NC}"
             exit 1
         fi
 

@@ -80,11 +80,11 @@ ddev add-on remove kanopi-drupal
 
 ## 🔑 SSH Key Configuration
 
-`HOSTING_KEY` is optional. If it is not set, the refresh scripts connect with whatever keys your SSH agent forwards (`ddev auth ssh`). Set it only when the host needs one specific key, in `.ddev/config.local.yaml`:
+`REMOTE_SSH_KEY` is optional. If it is not set, the refresh scripts connect with whatever keys your SSH agent forwards (`ddev auth ssh`). Set it only when the host needs one specific key, in `.ddev/config.local.yaml`:
 
 ```yaml
 web_environment:
-  - HOSTING_KEY=id_ed25519
+  - REMOTE_SSH_KEY=id_ed25519
 ```
 
 Then load your keys with:
@@ -93,7 +93,9 @@ Then load your keys with:
 ddev project-auth
 ```
 
-When `HOSTING_KEY` is set, `ddev project-auth` looks for the key on your machine. A bare name like `id_ed25519` is looked up in `~/.ssh/`; you can also give a full or `~/` path. If the file is found, it is copied into the web container and the refresh scripts use only that key (`-i <key> -o IdentitiesOnly=yes`). If no file is found, it forwards your agent with `ddev auth ssh`, and the refresh scripts use the agent key whose **comment** contains `HOSTING_KEY`.
+When `REMOTE_SSH_KEY` is set, `ddev project-auth` looks for the key on your machine. A bare name like `id_ed25519` is looked up in `~/.ssh/`; you can also give a full or `~/` path. If the file is found, it is copied into the web container and the refresh scripts use only that key (`-i <key> -o IdentitiesOnly=yes`). If no file is found, it forwards your agent with `ddev auth ssh`, and the refresh scripts use the agent key whose **comment** contains `REMOTE_SSH_KEY`.
+
+The older `HOSTING_KEY` name is still read when `REMOTE_SSH_KEY` is not set.
 
 `ddev project-init` runs `ddev project-auth` for you. Re-run it after `ddev restart`, since the copied key does not survive a container rebuild.
 

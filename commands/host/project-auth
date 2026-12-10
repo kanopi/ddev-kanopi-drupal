@@ -45,21 +45,32 @@ get_config_env() {
 
 # If the project defines a specific SSH key, load only that key into the
 # container; otherwise forward all keys from the host agent.
-HOSTING_KEY=$(get_config_env HOSTING_KEY)
+# Read the project SSH key. Prefers REMOTE_SSH_KEY, falling back to the legacy
+# HOSTING_KEY name for projects configured before the rename.
+get_remote_ssh_key() {
+    local key
+    key="$(get_config_env REMOTE_SSH_KEY)"
+    if [ -z "$key" ]; then
+        key="$(get_config_env HOSTING_KEY)"
+    fi
+    printf '%s' "$key"
+}
 
-if [[ -n "$HOSTING_KEY" ]]; then
-    echo "🔍 Specific SSH key configured - using: $HOSTING_KEY"
+REMOTE_SSH_KEY=$(get_remote_ssh_key)
+
+if [[ -n "$REMOTE_SSH_KEY" ]]; then
+    echo "🔍 Specific SSH key configured - using: $REMOTE_SSH_KEY"
 
     # Tilde and path expansion
-    if [[ "$HOSTING_KEY" =~ ^\~/ ]]; then
-        SSH_KEY_PATH="$HOME/${HOSTING_KEY:2}"
-    elif [[ "$HOSTING_KEY" =~ ^\~ ]]; then
+    if [[ "$REMOTE_SSH_KEY" =~ ^\~/ ]]; then
+        SSH_KEY_PATH="$HOME/${REMOTE_SSH_KEY:2}"
+    elif [[ "$REMOTE_SSH_KEY" =~ ^\~ ]]; then
         SSH_KEY_PATH="$HOME"
-    elif [[ "$HOSTING_KEY" != */* ]]; then
+    elif [[ "$REMOTE_SSH_KEY" != */* ]]; then
         # Bare key name (e.g. id_ed25519): look in ~/.ssh
-        SSH_KEY_PATH="$HOME/.ssh/$HOSTING_KEY"
+        SSH_KEY_PATH="$HOME/.ssh/$REMOTE_SSH_KEY"
     else
-        SSH_KEY_PATH="$HOSTING_KEY"
+        SSH_KEY_PATH="$REMOTE_SSH_KEY"
     fi
 
     # Remove .pub extension if present
@@ -77,11 +88,11 @@ if [[ -n "$HOSTING_KEY" ]]; then
 
         echo "✅ Loaded only the configured SSH key: ${KEY_NAME}"
     else
-        # HOSTING_KEY may be an agent key comment rather than a file name; the
+        # REMOTE_SSH_KEY may be an agent key comment rather than a file name; the
         # refresh scripts can still pin to it through the forwarded agent.
         echo "⚠️  No key file found on host at: $SSH_KEY_PATH"
-        echo "   Treating HOSTING_KEY as an agent key comment and forwarding all keys."
-        echo "   To copy a specific key into the container, set HOSTING_KEY to its file name or path."
+        echo "   Treating REMOTE_SSH_KEY as an agent key comment and forwarding all keys."
+        echo "   To copy a specific key into the container, set REMOTE_SSH_KEY to its file name or path."
         ddev auth ssh
     fi
 else

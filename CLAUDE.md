@@ -23,7 +23,7 @@ Commands are organized into two categories:
 ### Essential Commands
 - `ddev project-init`: Complete project initialization with dependencies, NVM, and database refresh
 - `ddev project-configure`: Interactive configuration wizard for project setup
-- `ddev project-auth`: Adds SSH keys to the ddev containers (only `HOSTING_KEY` when set, otherwise `ddev auth ssh`)
+- `ddev project-auth`: Adds SSH keys to the ddev containers (only `REMOTE_SSH_KEY` when set, otherwise `ddev auth ssh`)
 - `ddev auth ssh`: Adds SSH keys to the ddev containers
 - `ddev project-nvm`: Install NVM and Node.js for theme development
 - `ddev db-refresh [env] [-f]`: Smart database refresh from hosting provider with backup age detection (12-hour threshold)
