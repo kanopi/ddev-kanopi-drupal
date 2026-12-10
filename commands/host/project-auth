@@ -1,0 +1,101 @@
+#!/usr/bin/env bash
+
+## Description: Adds your SSH key(s) to DDEV for remote access.
+## Usage: project-auth
+## Example: "ddev project-auth"
+## Aliases: project:auth
+
+#ddev-generated
+
+# Load configuration to check hosting provider
+source .ddev/scripts/load-config.sh
+load_kanopi_config
+
+# Read a web_environment variable from the merged DDEV config (config.yaml +
+# config.local.yaml) using ddev's bundled yq. Returns empty (never errors) if
+# this DDEV version lacks the command or the utilities image is unavailable.
+get_config_env_ddev() {
+    local var_name="$1"
+    ddev utility configyaml --full-yaml 2>/dev/null \
+        | docker run -i --rm ddev/ddev-utilities yq \
+            ".web_environment[]? | select(test(\"^${var_name}=\")) | sub(\"^${var_name}=\", \"\")" 2>/dev/null \
+        | head -n1
+}
+
+# Fallback that reads the variable directly from the local config file, so this
+# still works on older DDEV releases or offline.
+get_config_env_file() {
+    local var_name="$1"
+    local local_config_file=".ddev/config.local.yaml"
+    [ -f "$local_config_file" ] || return 0
+    grep -E "^[[:space:]]*-[[:space:]]*${var_name}=" "$local_config_file" \
+        | head -n1 | cut -d'=' -f2-
+}
+
+# Read a web_environment variable, preferring ddev's merged config and falling
+# back to a direct read of config.local.yaml.
+get_config_env() {
+    local var_name="$1" value
+    value="$(get_config_env_ddev "$var_name")"
+    if [ -z "$value" ]; then
+        value="$(get_config_env_file "$var_name")"
+    fi
+    printf '%s' "$value"
+}
+
+# If the project defines a specific SSH key, load only that key into the
+# container; otherwise forward all keys from the host agent.
+# Read the project SSH key. Prefers REMOTE_SSH_KEY, falling back to the legacy
+# HOSTING_KEY name for projects configured before the rename.
+get_remote_ssh_key() {
+    local key
+    key="$(get_config_env REMOTE_SSH_KEY)"
+    if [ -z "$key" ]; then
+        key="$(get_config_env HOSTING_KEY)"
+    fi
+    printf '%s' "$key"
+}
+
+REMOTE_SSH_KEY=$(get_remote_ssh_key)
+
+if [[ -n "$REMOTE_SSH_KEY" ]]; then
+    echo "🔍 Specific SSH key configured - using: $REMOTE_SSH_KEY"
+
+    # Tilde and path expansion
+    if [[ "$REMOTE_SSH_KEY" =~ ^\~/ ]]; then
+        SSH_KEY_PATH="$HOME/${REMOTE_SSH_KEY:2}"
+    elif [[ "$REMOTE_SSH_KEY" =~ ^\~ ]]; then
+        SSH_KEY_PATH="$HOME"
+    elif [[ "$REMOTE_SSH_KEY" != */* ]]; then
+        # Bare key name (e.g. id_ed25519): look in ~/.ssh
+        SSH_KEY_PATH="$HOME/.ssh/$REMOTE_SSH_KEY"
+    else
+        SSH_KEY_PATH="$REMOTE_SSH_KEY"
+    fi
+
+    # Remove .pub extension if present
+    SSH_KEY_PATH="${SSH_KEY_PATH%.pub}"
+
+    echo "   Resolved to: $SSH_KEY_PATH"
+
+    if [ -f "$SSH_KEY_PATH" ]; then
+        echo "✅ SSH key file found on host"
+
+        KEY_NAME="$(basename "$SSH_KEY_PATH")"
+        echo "🔑 Adding SSH key to container..."
+        ddev exec "mkdir -p ~/.ssh && chmod 700 ~/.ssh"
+        cat "$SSH_KEY_PATH" | ddev exec "cat > ~/.ssh/${KEY_NAME} && chmod 600 ~/.ssh/${KEY_NAME} && (ssh-add ~/.ssh/${KEY_NAME} 2>/dev/null || true)"
+
+        echo "✅ Loaded only the configured SSH key: ${KEY_NAME}"
+    else
+        # REMOTE_SSH_KEY may be an agent key comment rather than a file name; the
+        # refresh scripts can still pin to it through the forwarded agent.
+        echo "⚠️  No key file found on host at: $SSH_KEY_PATH"
+        echo "   Treating REMOTE_SSH_KEY as an agent key comment and forwarding all keys."
+        echo "   To copy a specific key into the container, set REMOTE_SSH_KEY to its file name or path."
+        ddev auth ssh
+    fi
+else
+    echo "Loading all SSH keys for ${HOSTING_PROVIDER}"
+    ddev auth ssh
+fi

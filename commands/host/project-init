@@ -22,8 +22,8 @@ echo -e "🚀 ${yellow} Initializing the Project.${NC} 🚀"
 echo -e "${green}${divider}${NC}"
 ddev start -y
 
-# Add SSH keys for remote access.
-ddev auth ssh
+# Add SSH keys for remote access (uses REMOTE_SSH_KEY if set).
+ddev project-auth
 
 # Install Composer dependencies.
 if [ -f "composer.json" ]; then
